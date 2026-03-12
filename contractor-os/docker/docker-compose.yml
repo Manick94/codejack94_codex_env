@@ -1,0 +1,47 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: contractor
+      POSTGRES_PASSWORD: contractor
+      POSTGRES_DB: contractoros
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+
+  backend:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.backend
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      DATABASE_URL: postgresql://contractor:contractor@postgres:5432/contractoros
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: super-secret-jwt
+      PORT: 4000
+      AI_PROVIDER: local
+    ports:
+      - '4000:4000'
+
+  frontend:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.frontend
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:4000
+    ports:
+      - '3000:3000'
+
+volumes:
+  postgres_data:
