@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStage {
+  NEW_LEAD
+  CONTACTED
+  SITE_VISIT
+  QUOTATION_SENT
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum ProjectStage {
+  DESIGN
+  QUOTATION
+  APPROVAL
+  PROCUREMENT
+  INSTALLATION
+  TESTING
+  COMPLETED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum TransactionType {
+  STOCK_IN
+  STOCK_OUT
+  PROJECT_ALLOCATION
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  PARTIAL
+  OVERDUE
+}
+
+model Role {
+  id    String @id @default(cuid())
+  name  String @unique
+  users User[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  roleId       String
+  createdAt    DateTime @default(now())
+
+  role     Role     @relation(fields: [roleId], references: [id])
+  tasks    Task[]
+  projects Project[] @relation("ProjectEngineer")
+}
+
+model Client {
+  id            String   @id @default(cuid())
+  companyName   String
+  contactPerson String
+  phone         String
+  email         String?
+  gst           String?
+  address       String?
+  createdAt     DateTime @default(now())
+
+  projects   Project[]
+  quotations Quotation[]
+  invoices   Invoice[]
+  payments   Payment[]
+}
+
+model Lead {
+  id             String    @id @default(cuid())
+  name           String
+  company        String?
+  phone          String
+  email          String?
+  projectType    String
+  location       String
+  estimatedValue Float?
+  stage          LeadStage @default(NEW_LEAD)
+  createdAt      DateTime  @default(now())
+
+  activities LeadActivity[]
+  tasks      Task[]
+}
+
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String
+  type      String
+  note      String
+  createdAt DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id          String       @id @default(cuid())
+  name        String
+  clientId    String
+  stage       ProjectStage @default(DESIGN)
+  notes       String?
+  drawingUrl  String?
+  createdAt   DateTime     @default(now())
+  engineerId  String?
+  quotationId String?
+
+  client       Client             @relation(fields: [clientId], references: [id])
+  engineer     User?              @relation("ProjectEngineer", fields: [engineerId], references: [id])
+  milestones   ProjectMilestone[]
+  tasks        Task[]
+  invoices     Invoice[]
+  inventoryTxs InventoryTransaction[]
+  quotation    Quotation?         @relation(fields: [quotationId], references: [id])
+}
+
+model ProjectMilestone {
+  id          String   @id @default(cuid())
+  projectId   String
+  name        String
+  dueDate     DateTime?
+  completedAt DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Quotation {
+  id             String   @id @default(cuid())
+  clientId       String
+  projectName    String
+  version        Int      @default(1)
+  status         String   @default("DRAFT")
+  gstPercent     Float    @default(18)
+  subtotal       Float    @default(0)
+  grandTotal     Float    @default(0)
+  createdAt      DateTime @default(now())
+  approvedAt     DateTime?
+
+  client    Client          @relation(fields: [clientId], references: [id])
+  items     QuotationItem[]
+  projects  Project[]
+}
+
+model QuotationItem {
+  id          String  @id @default(cuid())
+  quotationId String
+  item        String
+  description String?
+  quantity    Float
+  unit        String
+  rate        Float
+  amount      Float
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+}
+
+model Vendor {
+  id      String  @id @default(cuid())
+  name    String
+  phone   String?
+  email   String?
+  address String?
+
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id          String   @id @default(cuid())
+  vendorId    String
+  description String
+  amount      Float
+  status      String   @default("CREATED")
+  createdAt   DateTime @default(now())
+
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+}
+
+model InventoryItem {
+  id          String   @id @default(cuid())
+  name        String
+  sku         String   @unique
+  unit        String
+  quantity    Float    @default(0)
+  minQuantity Float    @default(0)
+  createdAt   DateTime @default(now())
+
+  transactions InventoryTransaction[]
+}
+
+model InventoryTransaction {
+  id              String          @id @default(cuid())
+  inventoryItemId String
+  projectId       String?
+  type            TransactionType
+  quantity        Float
+  note            String?
+  createdAt       DateTime        @default(now())
+
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  project       Project?      @relation(fields: [projectId], references: [id])
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  clientId    String
+  projectId   String
+  milestone   String
+  amount      Float
+  gstPercent  Float         @default(18)
+  totalAmount Float
+  status      InvoiceStatus @default(DRAFT)
+  issuedAt    DateTime      @default(now())
+
+  client   Client    @relation(fields: [clientId], references: [id])
+  project  Project   @relation(fields: [projectId], references: [id])
+  payments Payment[]
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  clientId  String
+  invoiceId String?
+  amount    Float
+  paidAt    DateTime @default(now())
+  mode      String?
+
+  client  Client   @relation(fields: [clientId], references: [id])
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  deadline    DateTime?
+  assignedTo  String?
+  leadId      String?
+  projectId   String?
+  quotationId String?
+  createdAt   DateTime   @default(now())
+
+  assignee User?    @relation(fields: [assignedTo], references: [id])
+  lead     Lead?    @relation(fields: [leadId], references: [id])
+  project  Project? @relation(fields: [projectId], references: [id])
+}
