@@ -9,7 +9,9 @@
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
-    "prisma:seed": "tsx src/seed.ts"
+    "prisma:push": "prisma db push",
+    "prisma:seed": "tsx src/seed.ts",
+    "prisma:setup": "prisma db push && tsx src/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",
